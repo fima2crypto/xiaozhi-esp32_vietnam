@@ -17,7 +17,9 @@
 #include <esp_log.h>
 #include <esp_heap_caps.h>
 #include <esp_timer.h>
-#include <mbedtls/sha256.h>
+//#include <mbedtls/sha256.h>
+#include <psa/crypto.h>
+
 #include <cJSON.h>
 #include <cstring>
 #include <algorithm>
@@ -104,7 +106,12 @@ std::string Esp32Music::GenerateDynamicKey(int64_t timestamp)
     std::string data = mac + ":" + chip_id + ":" + std::to_string(timestamp) + ":" + secret_key;
 
     unsigned char hash[32];
-    mbedtls_sha256((unsigned char*)data.c_str(), data.length(), hash, 0);
+    //mbedtls_sha256((unsigned char*)data.c_str(), data.length(), hash, 0);
+    psa_crypto_init();
+    size_t hash_len = 0;
+    psa_hash_compute(PSA_ALG_SHA_256, reinterpret_cast<const uint8_t*>(data.c_str()), data.length(), hash, sizeof(hash), &hash_len);
+
+    
 
     std::string key;
     for (int i = 0; i < 16; ++i) {

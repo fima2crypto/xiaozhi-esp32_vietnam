@@ -39,6 +39,11 @@ MqttProtocol::~MqttProtocol() {
 
     udp_.reset();
     mqtt_.reset();
+
+    if (aes_key_id_ != 0) {
+        psa_destroy_key(aes_key_id_);
+        aes_key_id_ = 0;
+    }
     
     if (event_group_handle_ != nullptr) {
         vEventGroupDelete(event_group_handle_);
@@ -167,10 +172,15 @@ bool MqttProtocol::SendAudio(std::unique_ptr<AudioStreamPacket> packet) {
     encrypted.resize(aes_nonce_.size() + packet->payload.size());
     memcpy(encrypted.data(), nonce.data(), nonce.size());
 
-    size_t nc_off = 0;
-    uint8_t stream_block[16] = {0};
-    if (mbedtls_aes_crypt_ctr(&aes_ctx_, packet->payload.size(), &nc_off, (uint8_t*)nonce.c_str(), stream_block,
-        (uint8_t*)packet->payload.data(), (uint8_t*)&encrypted[nonce.size()]) != 0) {
+    psa_cipher_operation_t op = PSA_CIPHER_OPERATION_INIT;
+    size_t out_len = 0, finish_len = 0;
+    if (psa_cipher_encrypt_setup(&op, aes_key_id_, PSA_ALG_CTR) != PSA_SUCCESS ||
+        psa_cipher_set_iv(&op, reinterpret_cast<const uint8_t*>(nonce.data()), 16) != PSA_SUCCESS ||
+        psa_cipher_update(&op, reinterpret_cast<const uint8_t*>(packet->payload.data()), packet->payload.size(),
+                          reinterpret_cast<uint8_t*>(&encrypted[nonce.size()]), packet->payload.size(), &out_len) != PSA_SUCCESS ||
+        psa_cipher_finish(&op, reinterpret_cast<uint8_t*>(&encrypted[nonce.size()]) + out_len,
+                          packet->payload.size() - out_len, &finish_len) != PSA_SUCCESS) {
+        psa_cipher_abort(&op);
         ESP_LOGE(TAG, "Failed to encrypt audio data");
         return false;
     }
@@ -229,7 +239,7 @@ bool MqttProtocol::OpenAudioChannel() {
          * |type 1u|flags 1u|payload_len 2u|ssrc 4u|timestamp 4u|sequence 4u|
          * |payload payload_len|
          */
-        if (data.size() < sizeof(aes_nonce_)) {
+        if (data.size() < aes_nonce_.size()) {
             ESP_LOGE(TAG, "Invalid audio packet size: %u", data.size());
             return;
         }
@@ -248,20 +258,27 @@ bool MqttProtocol::OpenAudioChannel() {
         }
 
         size_t decrypted_size = data.size() - aes_nonce_.size();
-        size_t nc_off = 0;
-        uint8_t stream_block[16] = {0};
-        auto nonce = (uint8_t*)data.data();
-        auto encrypted = (uint8_t*)data.data() + aes_nonce_.size();
+        auto nonce = reinterpret_cast<const uint8_t*>(data.data());
+        auto encrypted = reinterpret_cast<const uint8_t*>(data.data()) + aes_nonce_.size();
         auto packet = std::make_unique<AudioStreamPacket>();
         packet->sample_rate = server_sample_rate_;
         packet->frame_duration = server_frame_duration_;
         packet->timestamp = timestamp;
         packet->payload.resize(decrypted_size);
-        int ret = mbedtls_aes_crypt_ctr(&aes_ctx_, decrypted_size, &nc_off, nonce, stream_block, encrypted, (uint8_t*)packet->payload.data());
-        if (ret != 0) {
-            ESP_LOGE(TAG, "Failed to decrypt audio data, ret: %d", ret);
+
+        psa_cipher_operation_t op = PSA_CIPHER_OPERATION_INIT;
+        size_t out_len = 0, finish_len = 0;
+        if (psa_cipher_decrypt_setup(&op, aes_key_id_, PSA_ALG_CTR) != PSA_SUCCESS ||
+            psa_cipher_set_iv(&op, nonce, 16) != PSA_SUCCESS ||
+            psa_cipher_update(&op, encrypted, decrypted_size,
+                              reinterpret_cast<uint8_t*>(packet->payload.data()), decrypted_size, &out_len) != PSA_SUCCESS ||
+            psa_cipher_finish(&op, reinterpret_cast<uint8_t*>(packet->payload.data()) + out_len,
+                              decrypted_size - out_len, &finish_len) != PSA_SUCCESS) {
+            psa_cipher_abort(&op);
+            ESP_LOGE(TAG, "Failed to decrypt audio data");
             return;
         }
+
         if (on_incoming_audio_ != nullptr) {
             on_incoming_audio_(std::move(packet));
         }
@@ -338,14 +355,29 @@ void MqttProtocol::ParseServerHello(const cJSON* root) {
     auto key = cJSON_GetObjectItem(udp, "key")->valuestring;
     auto nonce = cJSON_GetObjectItem(udp, "nonce")->valuestring;
 
-    // auto encryption = cJSON_GetObjectItem(udp, "encryption")->valuestring;
+        // auto encryption = cJSON_GetObjectItem(udp, "encryption")->valuestring;
     // ESP_LOGI(TAG, "UDP server: %s, port: %d, encryption: %s", udp_server_.c_str(), udp_port_, encryption);
     aes_nonce_ = DecodeHexString(nonce);
-    mbedtls_aes_init(&aes_ctx_);
-    mbedtls_aes_setkey_enc(&aes_ctx_, (const unsigned char*)DecodeHexString(key).c_str(), 128);
+    std::string decoded_key = DecodeHexString(key);
+
+    psa_crypto_init();
+    if (aes_key_id_ != 0) {
+        psa_destroy_key(aes_key_id_);
+        aes_key_id_ = 0;
+    }
+
+    psa_key_attributes_t key_attr = PSA_KEY_ATTRIBUTES_INIT;
+    psa_set_key_usage_flags(&key_attr, PSA_KEY_USAGE_ENCRYPT | PSA_KEY_USAGE_DECRYPT);
+    psa_set_key_algorithm(&key_attr, PSA_ALG_CTR);
+    psa_set_key_type(&key_attr, PSA_KEY_TYPE_AES);
+    psa_set_key_bits(&key_attr, 128);
+    psa_import_key(&key_attr, reinterpret_cast<const uint8_t*>(decoded_key.data()), decoded_key.size(), &aes_key_id_);
+    psa_reset_key_attributes(&key_attr);
+
     local_sequence_ = 0;
     remote_sequence_ = 0;
     xEventGroupSetBits(event_group_handle_, MQTT_PROTOCOL_SERVER_HELLO_EVENT);
+
 }
 
 static const char hex_chars[] = "0123456789ABCDEF";

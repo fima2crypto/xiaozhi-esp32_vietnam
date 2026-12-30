@@ -747,9 +747,67 @@ if(CONFIG_IDF_TARGET_ESP32)
                              )
 endif()
 
+# Tự động lấy toàn bộ tên thư viện trong managed_components và components
+#file(GLOB MANAGED_DIRS RELATIVE "${CMAKE_SOURCE_DIR}/managed_components" "${CMAKE_SOURCE_DIR}/managed_components/*")
+#file(GLOB LOCAL_DIRS RELATIVE "${CMAKE_SOURCE_DIR}/components" "${CMAKE_SOURCE_DIR}/components/*")
+
 idf_component_register(SRCS ${SOURCES}
                     EMBED_FILES ${LANG_SOUNDS} ${COMMON_SOUNDS} ${WEB_BROWERS}
                     INCLUDE_DIRS ${INCLUDE_DIRS}
+                    REQUIRES
+                        espressif__esp_codec_dev
+                        espressif__dl_fft
+                        espressif__esp-sr
+                        espressif__esp-dl
+                        espressif__esp_new_jpeg
+                        espressif__esp32-camera
+                        espressif__esp_lcd_gc9a01
+                        espressif__esp_lcd_ili9341
+                        espressif__esp_lcd_axs15231b
+                        espressif__esp_lcd_spd2010
+                        espressif__esp_lcd_panel_io_additions
+                        espressif__esp_io_expander
+                        espressif__esp_io_expander_tca9554
+                        espressif__mqtt
+                        espressif__cjson
+                        espressif__esp_websocket_client
+                        espressif__led_strip
+                        espressif__button
+                        espressif__knob
+                        espressif__adc_battery_estimation
+                        espressif2022__esp_emote_gfx
+                        lvgl__lvgl
+                        78__esp-opus
+                        78__esp-opus-encoder
+                        78__esp-ml307
+                        78__xiaozhi-fonts
+                        TienHuyIoT_esp-wifi-connect
+                        esp_driver_i2s
+                        esp_driver_gpio
+                        esp_driver_i2c
+                        esp_driver_spi
+                        esp_driver_ledc
+                        esp_driver_uart
+                        esp_adc
+                        esp_psram
+                        efuse
+                        esp_system
+                        esp_netif
+                        esp_event
+                        esp_psram
+                        nvs_flash
+                        esp_wifi
+                        esp_http_client
+                        esp_https_ota
+                        app_update
+                        spiffs
+                        fatfs
+                        espressif__esp_video_codec
+                        espressif__esp_audio_codec
+                        tempotian__av_render
+                        espressif__esp_extractor
+                        espressif__esp_video
+                        espressif__esp_image_effects
                     WHOLE_ARCHIVE
                     )
 

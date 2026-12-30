@@ -1,6 +1,10 @@
 #ifndef _CIRCULAR_STRIP_H_
 #define _CIRCULAR_STRIP_H_
 
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
+
 #include "led.h"
 #include <driver/gpio.h>
 #include <led_strip.h>

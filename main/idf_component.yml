@@ -2,10 +2,15 @@
 dependencies:
   waveshare/esp_lcd_sh8601: 1.0.2
   atanisoft/esp_lcd_ili9488: ^1.1.0
-  espressif/esp_lcd_ili9341: ==1.2.0
-  espressif/esp_lcd_gc9a01: ==2.0.1
-  espressif/esp_lcd_st77916: ^1.0.1
-  espressif/esp_lcd_axs15231b: ^1.0.0
+  #espressif/esp_lcd_ili9341: ==1.2.0
+  espressif/esp_lcd_ili9341: "*"
+  #espressif/esp_lcd_gc9a01: ==2.0.1
+  espressif/esp_lcd_gc9a01: "*"
+  #espressif/esp_lcd_st77916: ^1.0.1
+  espressif/esp_lcd_st77916: "*"
+
+  #espressif/esp_lcd_axs15231b: ^1.0.0
+  espressif/esp_lcd_axs15231b: "*"
 
   espressif/esp_lcd_st7701:
     version: ^1.1.4
@@ -24,26 +29,29 @@ dependencies:
     rules:
     - if: target in [esp32, esp32s2, esp32s3, esp32p4]
   espressif/esp_lcd_spd2010: ==1.0.2
-  espressif/esp_io_expander_tca9554: ==2.0.0
+  #espressif/esp_io_expander_tca9554: ==2.0.0
+  #espressif/esp_io_expander_tca9554: "*"
+ 
   espressif/esp_lcd_panel_io_additions: ^1.0.1
   78/esp_lcd_nv3023: ~1.0.0
-  TienHuyIoT_esp-wifi-connect:
-    git: https://github.com/TienHuyIoT/esp-wifi-connect.git
-    version: "v1.0.1"
+  #TienHuyIoT_esp-wifi-connect:
+  #  git: https://github.com/TienHuyIoT/esp-wifi-connect.git
+    #version: v1.0.1
   TienHuyIoT_esp_lcd_touch_xpt2046:
     git: https://github.com/TienHuyIoT/esp_lcd_touch_xpt2046.git
-    version: "v1.0.7"
+    version: v1.0.7
   78/esp-opus-encoder: ~2.4.1
   78/esp-ml307: ~3.3.7
   78/xiaozhi-fonts: ~1.5.4
   espressif/led_strip: ~3.0.1
-  espressif/esp_codec_dev: ~1.4
-  espressif/esp-sr: ~2.2.1
+  #espressif/esp_codec_dev: "*""
+  espressif/esp-sr: "^2.6.2"
   espressif/button: ~4.1.3
   espressif/knob: ^1.0.0
   espressif/esp32-camera: ~2.1.2
   espressif/esp_video:
-    version: ==1.3.1   # for compatibility. update version may need to modify this project code.
+   # version: ==1.3.1   # for compatibility. update version may need to modify this project code.
+    version: "*"
     rules:
     - if: target not in [esp32]
   espressif/esp_image_effects:
@@ -60,24 +68,29 @@ dependencies:
   esp_lvgl_port: ~2.6.0
   espressif/esp_io_expander_tca95xx_16bit: ^2.0.0
   espressif2022/image_player: ^1.1.1
-  espressif2022/esp_emote_gfx: ^1.1.2
+  #espressif2022/esp_emote_gfx: ^1.1.2
+  espressif2022/esp_emote_gfx: "*"
+  
+
+
   espressif/adc_mic: ^0.2.1
   espressif/esp_mmap_assets: '>=1.2'
   txp666/otto-emoji-gif-component: ^1.0.3
   espressif/adc_battery_estimation: ^0.2.0
-  espressif/esp_new_jpeg: ^0.6.1
+  #espressif/esp_new_jpeg: ^0.6.1
+  espressif/esp_new_jpeg: "*"
   espressif/esp_audio_codec: ^2.3.0
   espressif/qrcode: ^0.1.0~2
   espressif/esp-dsp:
-    version: "*"
+    version: '*'
     rules:
-    - if: "idf_version >=5.0"
+    - if: idf_version >=5.0
 
   # SenseCAP Watcher Board
-  wvirgil123/sscma_client:
-    version: 1.0.2
-    rules:
-    - if: target in [esp32s3]
+  #wvirgil123/sscma_client:
+  #  version: 1.0.2
+  #  rules:
+  #  - if: target in [esp32s3]
 
   tny-robotics/sh1106-esp-idf: ^1.0.0
   waveshare/esp_lcd_jd9365_10_1:
@@ -89,7 +102,7 @@ dependencies:
     rules:
     - if: target in [esp32p4]
   espressif/esp_lcd_lt8912b:
-    version: "*"
+    version: '*'
     rules:
     - if: target in [esp32p4]
   espressif/esp32_p4_function_ev_board:
@@ -123,7 +136,7 @@ dependencies:
     - if: target in [esp32p4]
 
   espressif/esp_lcd_touch_st7123: ^1.0.0
-  espressif/dl_fft: ^0.3.1
+  #espressif/dl_fft: ^0.3.1
   espressif/avi_player: ^2.0.0
   # espressif/esp_h264:
   #   version: ^1.0.4
@@ -133,3 +146,6 @@ dependencies:
     ## Required IDF version
   idf:
     version: '>=5.4.0'
+  espressif/mqtt: ^1.2.0
+  espressif/cjson: '*'
+  espressif/esp_websocket_client: '*'

@@ -143,7 +143,8 @@ public:
 
     // Callback functions (public to be accessible from static helper functions)
     static bool OnFlushIoReady(const esp_lcd_panel_io_handle_t panel_io, esp_lcd_panel_io_event_data_t* const edata, void* const user_ctx);
-    static void OnFlush(const gfx_handle_t handle, const int x_start, const int y_start, const int x_end, const int y_end, const void* const color_data);
+//    static void OnFlush(const gfx_handle_t handle, const int x_start, const int y_start, const int x_end, const int y_end, const void* const color_data);
+    static void OnFlush(gfx_disp_t* disp, const int x_start, const int y_start, const int x_end, const int y_end, const void* const color_data);
 
 private:
     gfx_handle_t engine_handle_;
@@ -188,7 +189,7 @@ static void SetUIDisplayMode(const UIDisplayMode mode, EmoteDisplay* const displ
 // ============================================================================
 // Graphics Initialization Functions
 // ============================================================================
-
+/*
 static void InitializeGraphics(const esp_lcd_panel_handle_t panel, gfx_handle_t* const engine_handle,
                                const int width, const int height)
 {
@@ -267,6 +268,93 @@ static void SetupUI(const gfx_handle_t engine_handle, EmoteDisplay* const displa
 
     SetUIDisplayMode(UIDisplayMode::SHOW_TIPS, display);
 }
+*/
+static void InitializeGraphics(const esp_lcd_panel_handle_t panel, gfx_handle_t* const engine_handle,
+                               gfx_disp_t** const out_disp, const int width, const int height)
+{
+    if (!panel || !engine_handle || !out_disp) {
+        ESP_LOGE(TAG, "InitializeGraphics: Invalid parameters");
+        return;
+    }
+
+    gfx_core_config_t gfx_cfg = {
+        .fps = 30,
+        .task = GFX_EMOTE_INIT_CONFIG()
+    };
+    gfx_cfg.task.task_stack_caps = MALLOC_CAP_DEFAULT;
+    gfx_cfg.task.task_affinity = 0;
+    gfx_cfg.task.task_priority = 5;
+    gfx_cfg.task.task_stack = 8 * 1024;
+
+    *engine_handle = gfx_emote_init(&gfx_cfg);
+    if (!*engine_handle) {
+        ESP_LOGE(TAG, "InitializeGraphics: gfx_emote_init failed");
+        return;
+    }
+
+    gfx_disp_config_t disp_cfg = {
+        .h_res = static_cast<uint32_t>(width),
+        .v_res = static_cast<uint32_t>(height),
+        .flush_cb = EmoteEngine::OnFlush,
+        .user_data = panel,
+        .flags = {
+            .swap = true,
+            .buff_dma = true,
+            .double_buffer = true,
+        },
+        .buffers = {
+            .buf1 = nullptr,
+            .buf2 = nullptr,
+            .buf_pixels = static_cast<size_t>(width * 16),
+        }
+    };
+
+    *out_disp = gfx_disp_add(*engine_handle, &disp_cfg);
+}
+
+static void SetupUI(gfx_disp_t* const disp, EmoteDisplay* const display)
+{
+    if (!display || !disp) {
+        ESP_LOGE(TAG, "SetupUI: invalid parameter");
+        return;
+    }
+
+    gfx_disp_set_bg_color(disp, GFX_COLOR_HEX(0x000000));
+
+    g_obj_anim_eye = gfx_anim_create(disp);
+    gfx_obj_align(g_obj_anim_eye, GFX_ALIGN_LEFT_MID, 10, 30);
+    gfx_anim_set_auto_mirror(g_obj_anim_eye, true);
+    gfx_obj_set_visible(g_obj_anim_eye, false);
+
+    g_obj_label_toast = gfx_label_create(disp);
+    gfx_obj_align(g_obj_label_toast, GFX_ALIGN_TOP_MID, 0, 20);
+    gfx_obj_set_size(g_obj_label_toast, 200, 40);
+    gfx_label_set_text(g_obj_label_toast, Lang::Strings::INITIALIZING);
+    gfx_label_set_color(g_obj_label_toast, GFX_COLOR_HEX(0xFFFFFF));
+    gfx_label_set_text_align(g_obj_label_toast, GFX_TEXT_ALIGN_CENTER);
+    gfx_label_set_long_mode(g_obj_label_toast, GFX_LABEL_LONG_SCROLL);
+    gfx_label_set_scroll_speed(g_obj_label_toast, 20);
+    gfx_label_set_scroll_loop(g_obj_label_toast, true);
+    gfx_label_set_font(g_obj_label_toast, (gfx_font_t)&BUILTIN_TEXT_FONT);
+
+    g_obj_label_clock = gfx_label_create(disp);
+    gfx_obj_align(g_obj_label_clock, GFX_ALIGN_TOP_MID, 0, 15);
+    gfx_obj_set_size(g_obj_label_clock, 200, 50);
+    gfx_label_set_text(g_obj_label_clock, "--:--");
+    gfx_label_set_color(g_obj_label_clock, GFX_COLOR_HEX(0xFFFFFF));
+    gfx_label_set_text_align(g_obj_label_clock, GFX_TEXT_ALIGN_CENTER);
+    gfx_label_set_font(g_obj_label_clock, (gfx_font_t)&BUILTIN_TEXT_FONT);
+
+    g_obj_anim_listen = gfx_anim_create(disp);
+    gfx_obj_align(g_obj_anim_listen, GFX_ALIGN_TOP_MID, 0, 5);
+    gfx_anim_start(g_obj_anim_listen);
+    gfx_obj_set_visible(g_obj_anim_listen, false);
+
+    g_obj_img_status = gfx_img_create(disp);
+    gfx_obj_align(g_obj_img_status, GFX_ALIGN_TOP_MID, -120, 18);
+
+    SetUIDisplayMode(UIDisplayMode::SHOW_TIPS, display);
+}
 
 static void RegisterCallbacks(const esp_lcd_panel_io_handle_t panel_io, const gfx_handle_t engine_handle)
 {
@@ -288,16 +376,18 @@ static void RegisterCallbacks(const esp_lcd_panel_io_handle_t panel_io, const gf
 EmoteEngine::EmoteEngine(const esp_lcd_panel_handle_t panel, const esp_lcd_panel_io_handle_t panel_io,
                          const int width, const int height, EmoteDisplay* const display)
 {
-    InitializeGraphics(panel, &engine_handle_, width, height);
+    gfx_disp_t* disp = nullptr;
+    InitializeGraphics(panel, &engine_handle_, &disp, width, height);
 
-    if (display) {
+    if (display && disp) {
         gfx_emote_lock(engine_handle_);
-        SetupUI(engine_handle_, display);
+        SetupUI(disp, display);
         gfx_emote_unlock(engine_handle_);
     }
 
     RegisterCallbacks(panel_io, engine_handle_);
 }
+
 
 EmoteEngine::~EmoteEngine()
 {
@@ -364,7 +454,7 @@ bool EmoteEngine::OnFlushIoReady(const esp_lcd_panel_io_handle_t panel_io,
 {
     return true;
 }
-
+/*
 void EmoteEngine::OnFlush(const gfx_handle_t handle, const int x_start, const int y_start,
                           const int x_end, const int y_end, const void* const color_data)
 {
@@ -372,8 +462,20 @@ void EmoteEngine::OnFlush(const gfx_handle_t handle, const int x_start, const in
     if (panel) {
         esp_lcd_panel_draw_bitmap(panel, x_start, y_start, x_end, y_end, color_data);
     }
-    gfx_emote_flush_ready(handle, true);
+   // gfx_emote_flush_ready(handle, true);
+    gfx_disp_flush_ready(handle, true);
 }
+    */
+ void EmoteEngine::OnFlush(gfx_disp_t* const disp, const int x_start, const int y_start,
+                          const int x_end, const int y_end, const void* const color_data)
+{
+    auto* const panel = static_cast<esp_lcd_panel_handle_t>(gfx_disp_get_user_data(disp));
+    if (panel) {
+        esp_lcd_panel_draw_bitmap(panel, x_start, y_start, x_end, y_end, color_data);
+    }
+    gfx_disp_flush_ready(disp, true);
+}
+  
 
 // ============================================================================
 // EmoteDisplay Class Implementation
